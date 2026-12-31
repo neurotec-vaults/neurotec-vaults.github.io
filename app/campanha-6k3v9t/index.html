@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Montador de campanha</title>
+<style>
+:root{--fundo:#f4f2ee;--folha:#fffefb;--linha:#e2ded5;--tinta:#22251f;--meio:#5d6259;--cor:#0f7a6c;--cor2:#e3f0ec;--ruim:#b3402b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:20px}
+h1{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.02em;font-weight:600}h2{font-size:18px;margin:0 0 12px;font-weight:600}
+p{margin:0}.quieto{color:var(--meio)}
+section{background:var(--folha);border:1px solid var(--linha);border-radius:14px;padding:20px}
+label{display:block;margin-bottom:16px}label>span{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--meio);margin-bottom:4px}
+input,textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linha);border-radius:10px;padding:12px;background:#fff}
+textarea{min-height:128px;resize:vertical}
+:focus-visible{outline:2px solid var(--cor);outline-offset:2px}
+.par{display:grid;grid-template-columns:2fr 3fr;gap:8px;margin-bottom:8px}
+.fone{background:#fff;border:1px solid var(--linha);border-radius:24px;padding:16px;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end}
+.balao{align-self:flex-start;max-width:90%;background:#efeeec;border-radius:18px;overflow:hidden;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.balao p{padding:10px 14px}.balao span{display:block;border-top:1px solid #dcdad5;text-align:center;padding:10px;font-weight:600}
+ul{margin:12px 0 0;padding-left:20px;color:var(--ruim);font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--fundo);border-radius:10px;padding:14px;margin:0 0 12px;font:14px/1.5 ui-monospace,Consolas,monospace;max-height:320px;overflow:auto}
+button{font:inherit;font-weight:500;border:1px solid var(--tinta);background:var(--tinta);color:#fff;border-radius:10px;padding:12px 18px;cursor:pointer;min-height:48px}
+button.leve{background:var(--folha);color:var(--tinta);border-color:var(--linha)}
+.abas{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.abas button[aria-selected=true]{background:var(--cor2);color:var(--cor);border-color:var(--cor2)}
+.abas button{background:var(--folha);color:var(--meio);border-color:var(--linha)}
+@media(min-width:860px){main{grid-template-columns:1.2fr 1fr;align-items:start}header,.larga{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Monte sua campanha</h1><p class="quieto">A pessoa comenta a palavra e recebe a mensagem. Nada do que você escreve aqui sai do seu aparelho.</p></header>
+<section>
+  <label><span>Palavra que a pessoa comenta</span><input id="palavra" maxlength="40" placeholder="GUIA" autocapitalize="characters"></label>
+  <label><span>Outras formas de pedir, separadas por vírgula</span><input id="variacoes" placeholder="ebook, quero o guia"></label>
+  <label><span>Mensagem ({usuario} vira o @ da pessoa)<b id="tam"></b></span><textarea id="dm">Oi, {usuario}! Aqui está o que você pediu no post.
+
+Qualquer dúvida, responde por aqui.</textarea></label>
+  <label style="margin-bottom:8px"><span>Botões: nome (até 20 letras) e link</span></label>
+  <div id="botoes"></div>
+  <label style="margin-top:16px"><span>Chamada da legenda</span><input id="oferta" placeholder="o guia de bolos sem lactose"></label>
+</section>
+<section><h2>Como chega</h2><div class="fone"><div class="balao" id="balao"></div></div><ul id="erros"></ul></section>
+<section class="larga">
+  <h2>Copiar e usar</h2>
+  <div class="abas" role="tablist"><button role="tab" data-aba="meta">Automação grátis da Meta</button><button role="tab" data-aba="robo">Robô de Direct no PC</button><button role="tab" data-aba="legenda">Legenda do post</button></div>
+  <p class="quieto" id="dica" style="margin-bottom:12px"></p><pre id="saida"></pre><button id="copiar">Copiar</button> <button class="leve" id="limpar">Começar outra</button>
+</section>
+</main>
+<script>
+const $ = (i) => document.getElementById(i), CAMPOS = ['palavra', 'variacoes', 'dm', 'oferta'];
+const liso = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const el = (t, p, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
+let aba = 'meta', guardado = {};
+try { guardado = JSON.parse(localStorage.getItem('campanha') || '{}'); } catch { /* sem memória no aparelho */ }
+for (const c of CAMPOS) if (guardado[c] !== undefined) $(c).value = guardado[c];
+for (let i = 0; i < 3; i++) $('botoes').append(el('div', { className: 'par' }, el('input', { maxLength: 20, placeholder: i ? 'Outro botão' : 'Abrir o guia', value: guardado.botoes?.[i]?.[0] || '' }), el('input', { placeholder: 'https://', inputMode: 'url', autocapitalize: 'none', value: guardado.botoes?.[i]?.[1] || '' })));
+const ler = () => ({ palavra: $('palavra').value.trim(), variacoes: $('variacoes').value.split(',').map((x) => x.trim()).filter(Boolean), dm: $('dm').value.trim(), oferta: $('oferta').value.trim(), botoes: [...$('botoes').children].map((l) => [l.children[0].value.trim(), l.children[1].value.trim()]) });
+function conferir(c, usados) {
+  const e = [], palavra = (t) => /^[a-z0-9]+( [a-z0-9]+){0,3}$/.test(liso(t)) && liso(t).length >= 2;
+  if (!c.palavra) e.push('Falta a palavra.'); else if (!palavra(c.palavra)) e.push('A palavra pode ter de 1 a 4 palavras, só com letras e números.');
+  for (const v of c.variacoes) if (!palavra(v)) e.push('Variação "' + v + '": use de 1 a 4 palavras, só com letras e números.');
+  if (!c.dm) e.push('Falta a mensagem.');
+  const n = [...c.dm.replaceAll('{usuario}', 'x'.repeat(30))].length;
+  if (n > 640) e.push('A mensagem passou de 640 letras. Encurte.');
+  const sobra = c.dm.replaceAll('{usuario}', '').match(/\{[^}]*\}/); if (sobra) e.push('O robô só conhece {usuario}. Tire ' + sobra[0] + '.');
+  if (!usados.length) e.push('Coloque pelo menos um botão com link.');
+  for (const [t, l] of usados) { if (!t) e.push('Falta o nome do botão do link ' + l + '.'); if (!/^https:\/\/\S+\.\S+$/.test(l)) e.push('O link do botão "' + t + '" precisa começar com https://'); }
+  return e;
+}
+function saida(c, usados) {
+  const p = c.palavra || 'PALAVRA';
+  if (aba === 'robo') return JSON.stringify({ [p.toUpperCase()]: { variacoes: c.variacoes, dm: c.dm, link: '', botoes: usados.map(([titulo, link]) => ({ titulo, link })), direct: false, posts: [], ativa: false } }, null, 2).slice(2, -2).replace(/^ {2}/gm, '');
+  const legenda = (c.oferta ? 'Quer ' + c.oferta + '? ' : '') + 'Comenta ' + p.toUpperCase() + ' que eu te mando no direct.';
+  if (aba === 'legenda') return legenda;
+  // A automação da Meta diferencia maiúsculas: cadastre as formas mais comuns.
+  const b = liso(p) === p.toLowerCase() ? p : p, formas = [...new Set([b.toUpperCase(), b.toLowerCase(), b[0].toUpperCase() + b.slice(1).toLowerCase(), ...c.variacoes])].slice(0, 5);
+  const texto = c.dm.replace(/,? ?\{usuario\}/g, '') + '\n\n' + usados.map(([t, l]) => t + ': ' + l).join('\n');
+  return 'PALAVRAS (uma por vez)\n' + formas.join('\n') + '\n\nMENSAGEM\n' + texto + '\n\nLEGENDA DO POST\n' + legenda;
+}
+const DICAS = { meta: 'No Meta Business Suite, abra Caixa de Entrada, Automações, Criar automação, Comentar para enviar mensagem. A Meta só oferece isso na versão para computador.', robo: 'Cole dentro de "campanhas", no campanhas.json, ou preencha igual no painel do robô. A campanha entra desligada.', legenda: 'O robô reconhece a campanha por esta frase na legenda.' };
+function mostrar() {
+  const c = ler(), usados = c.botoes.filter(([t, l]) => t || l), erros = conferir(c, usados);
+  try { localStorage.setItem('campanha', JSON.stringify({ ...c, variacoes: $('variacoes').value })); } catch { /* sem memória no aparelho */ }
+  $('tam').textContent = [...c.dm].length + ' de 640';
+  $('balao').replaceChildren(el('p', { textContent: c.dm.replaceAll('{usuario}', 'maria') || ' ' }), ...usados.map(([t]) => el('span', { textContent: t || 'Botão' })));
+  $('erros').replaceChildren(...erros.map((t) => el('li', { textContent: t })));
+  $('saida').textContent = saida(c, usados); $('dica').textContent = DICAS[aba]; $('copiar').textContent = 'Copiar'; $('copiar').disabled = false;
+  for (const b of document.querySelectorAll('[data-aba]')) b.setAttribute('aria-selected', b.dataset.aba === aba);
+}
+document.addEventListener('input', mostrar);
+document.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; mostrar(); }; });
+$('copiar').onclick = async () => {
+  try { await navigator.clipboard.writeText($('saida').textContent); $('copiar').textContent = 'Copiado'; }
+  catch { getSelection().selectAllChildren($('saida')); $('copiar').textContent = 'Selecionado: toque e copie'; }
+};
+$('limpar').onclick = () => { try { localStorage.removeItem('campanha'); } catch { /* nada guardado */ } location.reload(); };
+mostrar();
+</script>
+</body>
+</html>
