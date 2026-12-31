@@ -74,3 +74,17 @@
   sel.addEventListener('change', muda); estreita.addEventListener('change', aplica); aplica();
   vazio.querySelector('button').addEventListener('click', function () { sel.value = ''; bot[0].click(); });
 })();
+
+// Quem chega pela DM traz utm_*: repassa para o checkout, para a venda continuar identificada.
+(() => {
+  const utm = [...new URLSearchParams(location.search)].filter(([k]) => k.startsWith('utm_'));
+  if (!utm.length) return;
+  for (const a of document.querySelectorAll('a[href^="https://pay.cakto.com.br/"]')) {
+    const u = new URL(a.href);
+    for (const [k, v] of utm) u.searchParams.set(k, v);
+    a.href = u.href;
+  }
+})();
+
+// Link direto para a versão celular ou grátis (#v2, #v3): a barra de baixo vende a versão de PC, então sai da tela.
+if (/^#v[23]$/.test(location.hash)) document.querySelector('.barra')?.style.setProperty('display', 'none');
